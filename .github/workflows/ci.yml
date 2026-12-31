@@ -1,0 +1,50 @@
+name: CI
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+    branches: [main]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  build-and-test:
+    name: Build and test (macOS)
+    runs-on: macos-15
+    timeout-minutes: 30
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      - name: Swift version
+        run: swift --version
+
+      - name: Environment check
+        run: ./scripts/bootstrap.sh
+
+      - name: Build (debug)
+        run: swift build
+
+      - name: Run unit tests
+        run: ./scripts/run_tests.sh
+
+      - name: Assemble app bundle (ad-hoc signed)
+        run: ./scripts/build.sh
+
+      - name: Smoke test - offscreen snapshot with isolated config
+        run: |
+          export DJLE_CONFIG_DIR="$(mktemp -d)/Library/Application Support/DJLightEngine"
+          mkdir -p "$DJLE_CONFIG_DIR"
+          .build/release/DJLightEngine --snapshot "$RUNNER_TEMP/snapshots"
+          ls -la "$RUNNER_TEMP/snapshots"
+          test -f "$RUNNER_TEMP/snapshots/setupWizard.png"
+          test ! -e "$HOME/Library/Application Support/DJLightEngine/config.json" || echo "note: pre-existing config dir present on runner"
+
+      - name: Verify app bundle
+        run: |
+          test -x "build/DJ Light Engine.app/Contents/MacOS/DJLightEngine"
+          codesign --verify --deep --strict "build/DJ Light Engine.app"
+          /usr/libexec/PlistBuddy -c "Print :CFBundleShortVersionString" "build/DJ Light Engine.app/Contents/Info.plist"

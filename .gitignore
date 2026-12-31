@@ -1,0 +1,35 @@
+# SwiftPM / Xcode build products
+.build/
+.swiftpm/
+DerivedData/
+*.xcodeproj
+xcuserdata/
+
+# App bundle and local packaging output
+build/
+dist/
+*.dmg
+*.zip
+*.xcarchive
+
+# Test / tool raw output (personal or machine-specific data, never committed)
+docs/screenshots-test/
+soak_report.json
+music-probe.json
+dist-soak.json
+*.log
+
+# macOS
+.DS_Store
+.AppleDouble
+.LSOverride
+._*
+
+# Local configuration and secrets (the app stores these outside the repo,
+# but keep patterns here so they are never committed by accident)
+config.json
+scenario_results.json
+.env
+*.pem
+*.p12
+*.key

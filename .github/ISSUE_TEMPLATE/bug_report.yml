@@ -1,0 +1,67 @@
+name: Bug report
+description: Report a reproducible problem with DJ Light Engine
+title: "[Bug] "
+labels: ["bug"]
+body:
+  - type: markdown
+    attributes:
+      value: |
+        Thanks for reporting. Please remove personal data (Wi-Fi names, IP addresses of your home network, tokens, file paths containing your name) before posting logs or config files.
+  - type: textarea
+    id: what-happened
+    attributes:
+      label: What happened?
+      description: What did you expect, and what happened instead?
+    validations:
+      required: true
+  - type: textarea
+    id: steps
+    attributes:
+      label: Steps to reproduce
+      placeholder: |
+        1. Open the app with ...
+        2. Go to ...
+        3. Click ...
+    validations:
+      required: true
+  - type: input
+    id: app-version
+    attributes:
+      label: App version
+      placeholder: "2.0.0 (build 2)"
+    validations:
+      required: true
+  - type: input
+    id: macos
+    attributes:
+      label: macOS version and Mac model
+      placeholder: "macOS 14.5, MacBook Air M2"
+    validations:
+      required: true
+  - type: dropdown
+    id: hardware
+    attributes:
+      label: Hardware setup
+      multiple: true
+      options:
+        - No hardware (UI / simulation only)
+        - ESP32 + WLED controller
+        - WS2815 strip (12V)
+        - WS2812B / other 5V strip
+        - Rekordbox audio capture
+        - Loopback audio input (BlackHole)
+  - type: textarea
+    id: logs
+    attributes:
+      label: Relevant logs or diagnostics
+      description: From the Diagnostics page or ~/Library/Application Support/DJLightEngine/djlightengine.log (redact personal data).
+      render: text
+  - type: checkboxes
+    id: checks
+    attributes:
+      label: Checklist
+      options:
+        - label: I searched existing issues and this is not a duplicate
+          required: true
+        - label: I removed personal data from logs, screenshots and config snippets
+          required: true

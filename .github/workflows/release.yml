@@ -1,0 +1,89 @@
+name: Release
+
+on:
+  push:
+    tags:
+      - "v*"
+  workflow_dispatch:
+    inputs:
+      tag:
+        description: "Tag to build (e.g. v2.0.0). Used for manual re-runs."
+        required: false
+        type: string
+
+permissions:
+  contents: write
+
+jobs:
+  release:
+    name: Build packages and publish GitHub Release
+    runs-on: macos-15
+    timeout-minutes: 45
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+        with:
+          ref: ${{ github.event.inputs.tag || github.ref }}
+
+      - name: Swift version
+        run: swift --version
+
+      - name: Resolve version
+        id: ver
+        run: |
+          if [ -n "${{ github.event.inputs.tag }}" ]; then
+            REF="${{ github.event.inputs.tag }}"
+          else
+            REF="${GITHUB_REF_NAME}"
+          fi
+          VERSION="${REF#v}"
+          echo "version=$VERSION" >> "$GITHUB_OUTPUT"
+          echo "tag=$REF" >> "$GITHUB_OUTPUT"
+          echo "Building $REF (version $VERSION)"
+
+      - name: Run unit tests
+        run: ./scripts/run_tests.sh
+
+      - name: Build and package (ZIP + DMG + SHA256SUMS)
+        env:
+          VERSION: ${{ steps.ver.outputs.version }}
+          BUILD_NUMBER: ${{ github.run_number }}
+        run: ./scripts/package_dmg.sh
+
+      - name: Write release notes
+        run: |
+          cp CHANGELOG.md "$RUNNER_TEMP/changelog.md"
+          cat > "$RUNNER_TEMP/release-notes.md" <<'NOTES'
+          DJ Light Engine ${{ steps.ver.outputs.tag }} - macOS 14+ (Apple Silicon, arm64).
+
+          Assets:
+          - `DJ-Light-Engine-v${{ steps.ver.outputs.version }}-macOS-arm64.dmg` - open, drag the app to Applications.
+          - `DJ-Light-Engine-v${{ steps.ver.outputs.version }}-macOS-arm64.zip` - unzip and move the app.
+          - `SHA256SUMS.txt` - verify with `shasum -a 256 -c SHA256SUMS.txt`.
+
+          **Signing status:** the app is ad-hoc signed only. It has no Apple Developer ID and is not notarized, so on first launch macOS Gatekeeper may block it. Right-click the app, choose Open, then confirm. Do not disable Gatekeeper system-wide.
+
+          **Verification status:** unit tests, simulated pipeline tests and offscreen UI snapshots pass in CI. A physical WS2815 strip, an ESP32 running WLED over DDP, and a live Rekordbox capture session have NOT been verified end-to-end by the maintainers. See docs/TESTING.md in the repository.
+
+          Full changelog: CHANGELOG.md in the repository.
+          NOTES
+          cat "$RUNNER_TEMP/changelog.md" >> "$RUNNER_TEMP/release-notes.md"
+
+      - name: Create or update GitHub Release
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          TAG="${{ steps.ver.outputs.tag }}"
+          if gh release view "$TAG" >/dev/null 2>&1; then
+            gh release upload "$TAG" dist/* --clobber
+            gh release edit "$TAG" --notes-file "$RUNNER_TEMP/release-notes.md"
+          else
+            gh release create "$TAG" dist/* --title "DJ Light Engine $TAG" --notes-file "$RUNNER_TEMP/release-notes.md" --verify-tag
+          fi
+
+      - name: Upload workflow artifacts
+        uses: actions/upload-artifact@v4
+        with:
+          name: DJ-Light-Engine-${{ steps.ver.outputs.tag }}-macOS-arm64
+          path: dist/*
+          if-no-files-found: error
